@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: chat-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: chat_db
+    networks:
+      - chat-network
+
+  web-chat:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: chat-app
+    ports:
+      - "3000:3000"
+      - "5001:5001"
+    environment:
+      HTTP_PORT: 3000
+      SOCKET_HOST: 0.0.0.0
+      SOCKET_PORT: 5001
+      MONGO_HOST: mongodb
+      MONGO_PORT: 27017
+      MONGO_DB: chat_db
+      MONGO_COLLECTION: messages
+    volumes:
+      - ./app/client:/app/client:ro
+    depends_on:
+      - mongodb
+    networks:
+      - chat-network
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: chat-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web-chat
+    networks:
+      - chat-network
+    restart: unless-stopped
+
+networks:
+  chat-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+
+
